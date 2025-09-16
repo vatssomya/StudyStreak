@@ -1,0 +1,151 @@
+📄 Product Requirements Document (PRD)
+
+Project Name: StudyStreak (placeholder name)
+Prepared By: Shivam Sahay (Owner/Builder)
+Date: Sept 2025
+
+1. Vision & Goals
+
+Create a web application that helps students maintain consistent study/coding habits by:
+
+Tracking daily study streaks with video logs.
+
+Setting study goals for semester syllabus, ML/LLM roadmap, DSA, and CP.
+
+Allowing students to challenge friends for accountability and motivation.
+
+Providing personalized study schedules based on goals.
+
+2. Target Users
+
+Primary: College students (BTech, CSE, etc.) preparing for semester exams, ML/AI goals, and competitive programming.
+
+Secondary: Self-learners or professionals preparing for interviews or upskilling.
+
+3. Core Features
+3.1 User Account
+
+Sign up/login (Email, Google, GitHub).
+
+Profile: username, semester details, study interests (ML, DSA, CP).
+
+3.2 Daily Productivity Tracking
+
+Record/upload a short daily video log.
+
+Streak counter (🔥 X-day streak).
+
+Calendar view of streak history.
+
+3.3 Study Goal Planner
+
+Input study goals:
+
+Semester syllabus (auto-split by subjects/chapters).
+
+ML roadmap (structured from roadmap phases).
+
+DSA/CP (set number of problems per week).
+
+System generates daily/weekly study targets (hours or tasks).
+
+Progress bar for each goal.
+
+3.4 Challenges
+
+Create/join challenges (e.g., “DSA 30-day streak”).
+
+Public/private challenges.
+
+Leaderboard (who’s maintaining streaks).
+
+3.5 Community & Collaboration
+
+Invite friends via link/code.
+
+View others’ streak progress (no video unless shared).
+
+Motivation wall (post progress updates).
+
+3.6 Dashboard & Insights
+
+Daily/weekly/monthly study stats.
+
+Category breakdown (syllabus vs DSA vs ML).
+
+AI-powered suggestions:
+
+“You need 2 hrs/day to finish syllabus by Dec.”
+
+“You missed yesterday, so today’s target is 1.5x.”
+
+4. Non-Functional Requirements
+
+Scalability: Support 1K+ users (MVP), expandable later.
+
+Security: Video privacy, JWT-based auth, role-based access.
+
+Performance: Video uploads compressed, load <3s.
+
+Cross-platform: Web-first (desktop + mobile responsive).
+
+5. Tech Stack
+Frontend
+
+React (Next.js) or Vue.js.
+
+Tailwind CSS for UI.
+
+Video upload: <input type="file"> + Cloud storage integration.
+
+Backend
+
+Node.js (Express) / FastAPI (Python).
+
+REST or GraphQL API.
+
+Auth: Firebase Auth / JWT.
+
+Database
+
+PostgreSQL (relational, for users/goals).
+
+Redis (streak caching).
+
+Storage
+
+Firebase Cloud Storage / AWS S3 (for videos).
+
+AI/Extras
+
+Whisper API (video → text transcription).
+
+Hugging Face / OpenAI (AI study suggestions).
+
+6. MVP Scope (3–4 Months)
+
+✅ User Auth
+✅ Upload daily video log
+✅ Streak tracker + dashboard
+✅ Create & join challenges
+✅ Basic study planner (semester + DSA)
+
+7. Future Enhancements
+
+AI summarization of daily logs.
+
+Personalized AI tutor (study suggestions from syllabus).
+
+Mobile app (Flutter/React Native).
+
+Gamification (badges, rewards).
+
+8. KPIs (Success Metrics)
+
+DAU (Daily Active Users).
+
+Average streak length per user.
+
+Number of challenges created/joined.
+
+Study hours logged per week.
