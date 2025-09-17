@@ -6,8 +6,12 @@ import StreakCounter from "./StreakCounter";
 import VideoUpload from "./VideoUpload";
 import StudyGoals from "./StudyGoals";
 import ChallengeCard from "./ChallengeCard";
+import ChallengeDetail from "./ChallengeDetail";
 import StreakCalendar from "./StreakCalendar";
 import Dashboard from "./Dashboard";
+import AccountPage from "./AccountPage";
+import VideoFeed from "./VideoFeed";
+import ProgressTimeline from "./ProgressTimeline";
 import heroBackgroundImg from "@assets/generated_images/Purple_geometric_hero_background_f9547ace.png";
 import emptyStateImg from "@assets/generated_images/Empty_state_illustration_6aa81591.png";
 import { 
@@ -17,11 +21,15 @@ import {
   Trophy, 
   BarChart3,
   Plus,
-  Users
+  Users,
+  Play,
+  User
 } from "lucide-react";
 
 export default function StudyStreakApp() {
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [currentView, setCurrentView] = useState<'main' | 'challenge-detail' | 'account'>('main');
+  const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
   const [showVideoUpload, setShowVideoUpload] = useState(false);
   const [currentStreak, setCurrentStreak] = useState(7);
 
@@ -32,14 +40,29 @@ export default function StudyStreakApp() {
       title: '30-Day DSA Streak',
       description: 'Solve at least one data structure problem daily for 30 days',
       type: 'streak' as const,
-      participants: 12,
+      participants: 15,
       maxParticipants: 20,
       duration: '30 days',
       reward: '🏆 DSA Master Badge',
       isPublic: true,
-      isJoined: false,
+      isJoined: true,
       creator: 'AlgoMaster',
-      endDate: 'Dec 25, 2024'
+      endDate: '2024-12-31',
+      startDate: '2024-12-01',
+      rules: [
+        'Post a daily video of your problem-solving session',
+        'Video must be at least 5 minutes long',
+        'Show your code and explain your solution',
+        'Must solve problems from LeetCode, HackerRank, or similar platforms',
+        'Be respectful and supportive to other participants'
+      ],
+      userProgress: {
+        currentStreak: 12,
+        longestStreak: 15,
+        totalDays: 18,
+        completionRate: 85,
+        rank: 3
+      }
     },
     {
       id: '2',
@@ -53,7 +76,95 @@ export default function StudyStreakApp() {
       isPublic: true,
       isJoined: true,
       creator: 'DataScienceGuru',
-      endDate: 'Feb 15, 2025'
+      endDate: '2025-02-15',
+      startDate: '2024-11-15',
+      rules: [
+        'Complete weekly assignments on time',
+        'Participate in weekly discussion forums',
+        'Submit final project by deadline',
+        'Help fellow students when possible'
+      ],
+      userProgress: {
+        currentStreak: 8,
+        longestStreak: 10,
+        totalDays: 35,
+        completionRate: 78,
+        rank: 5
+      }
+    }
+  ];
+
+  const mockChallengeVideos = [
+    {
+      id: '1',
+      userId: 'user1',
+      userName: 'Alex Student',
+      videoUrl: '/mock-video-1.mp4',
+      thumbnail: '/mock-thumb-1.jpg',
+      title: 'Binary Tree Traversal - Day 12',
+      description: 'Today I solved the binary tree inorder traversal problem. Had some issues with recursion at first but figured it out!',
+      duration: '8:32',
+      uploadedAt: '2024-12-10T10:30:00Z',
+      likes: 5,
+      comments: 2,
+      isLiked: false,
+      streakDay: 12
+    },
+    {
+      id: '2',
+      userId: 'user2',
+      userName: 'Sarah Code',
+      videoUrl: '/mock-video-2.mp4',
+      thumbnail: '/mock-thumb-2.jpg',
+      title: 'Dynamic Programming Journey - Day 11',
+      description: 'Tackled the classic coin change problem today. DP is finally starting to click!',
+      duration: '12:15',
+      uploadedAt: '2024-12-09T14:22:00Z',
+      likes: 8,
+      comments: 4,
+      isLiked: true,
+      streakDay: 11
+    }
+  ];
+
+  const mockVideoFeed = [
+    {
+      id: '1',
+      userId: 'user1',
+      userName: 'Alex Student',
+      challengeId: '1',
+      challengeTitle: '30-Day DSA Challenge',
+      videoUrl: '/mock-video-1.mp4',
+      thumbnail: '/mock-thumb-1.jpg',
+      title: 'Binary Search Implementation - Finally Got It!',
+      description: 'After struggling with binary search for days, I finally understood the concept. This video shows my implementation and explains the edge cases I missed.',
+      duration: '12:34',
+      uploadedAt: '2024-12-10T14:30:00Z',
+      likes: 15,
+      comments: 3,
+      views: 45,
+      isLiked: true,
+      streakDay: 15,
+      tags: ['algorithms', 'binary-search', 'leetcode']
+    },
+    {
+      id: '2',
+      userId: 'user2',
+      userName: 'Sarah Code',
+      challengeId: '2',
+      challengeTitle: 'ML Study Group',
+      videoUrl: '/mock-video-2.mp4',
+      thumbnail: '/mock-thumb-2.jpg',
+      title: 'Linear Regression from Scratch',
+      description: 'Implementing linear regression without sklearn. Understanding the math behind gradient descent.',
+      duration: '25:12',
+      uploadedAt: '2024-12-09T16:22:00Z',
+      likes: 22,
+      comments: 8,
+      views: 67,
+      isLiked: false,
+      streakDay: 8,
+      tags: ['machine-learning', 'python', 'linear-regression']
     }
   ];
 
@@ -97,43 +208,69 @@ export default function StudyStreakApp() {
     setCurrentStreak(prev => prev + 1);
   };
 
+  const handleChallengeView = (challengeId: string) => {
+    setSelectedChallengeId(challengeId);
+    setCurrentView('challenge-detail');
+    console.log('Viewing challenge:', challengeId);
+  };
+
+  const handleAccountView = () => {
+    setCurrentView('account');
+    console.log('Viewing account page');
+  };
+
+  const handleBackToMain = () => {
+    setCurrentView('main');
+    setSelectedChallengeId(null);
+    console.log('Back to main view');
+  };
+
+  const getSelectedChallenge = () => {
+    return mockChallenges.find(c => c.id === selectedChallengeId);
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Header 
         currentStreak={currentStreak}
         userName="Alex Student"
         notifications={2}
+        onProfileClick={handleAccountView}
       />
 
       <main className="container mx-auto px-4 py-6">
-        {/* Hero section */}
-        <div 
-          className="relative rounded-2xl overflow-hidden mb-8 p-8 text-center"
-          style={{
-            backgroundImage: `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.6)), url(${heroBackgroundImg})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center'
-          }}
-          data-testid="section-hero"
-        >
-          <div className="relative z-10 text-white">
-            <h1 className="text-4xl md:text-5xl font-bold mb-4" data-testid="text-hero-title">
-              Keep Your Study Streak Alive! 🔥
-            </h1>
-            <p className="text-xl mb-6 text-white/90" data-testid="text-hero-subtitle">
-              Track your daily study progress, set goals, and challenge friends
-            </p>
-            <Button 
-              size="lg" 
-              variant="outline" 
-              className="bg-white/10 border-white/30 text-white hover:bg-white/20"
-              onClick={() => setShowVideoUpload(true)}
-              data-testid="button-hero-cta"
+        {currentView === 'main' && (
+          <>
+            {/* Hero section */}
+            <div 
+              className="relative rounded-2xl overflow-hidden mb-8 p-8 text-center"
+              style={{
+                backgroundImage: `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.6)), url(${heroBackgroundImg})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center'
+              }}
+              data-testid="section-hero"
             >
-              📹 Log Today's Session
-            </Button>
-          </div>
-        </div>
+              <div className="relative z-10 text-white">
+                <h1 className="text-4xl md:text-5xl font-bold mb-4" data-testid="text-hero-title">
+                  Keep Your Study Streak Alive! 🔥
+                </h1>
+                <p className="text-xl mb-6 text-white/90" data-testid="text-hero-subtitle">
+                  Track your daily study progress, set goals, and challenge friends
+                </p>
+                <Button 
+                  size="lg" 
+                  variant="outline" 
+                  className="bg-white/10 border-white/30 text-white hover:bg-white/20"
+                  onClick={() => setShowVideoUpload(true)}
+                  data-testid="button-hero-cta"
+                >
+                  📹 Log Today's Session
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
 
         {/* Video upload modal */}
         {showVideoUpload && (
@@ -147,30 +284,58 @@ export default function StudyStreakApp() {
           </div>
         )}
 
-        {/* Main content tabs */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-5" data-testid="tabs-navigation">
-            <TabsTrigger value="dashboard" className="flex items-center gap-2" data-testid="tab-dashboard">
-              <BarChart3 className="w-4 h-4" />
-              <span className="hidden sm:inline">Dashboard</span>
-            </TabsTrigger>
-            <TabsTrigger value="goals" className="flex items-center gap-2" data-testid="tab-goals">
-              <Target className="w-4 h-4" />
-              <span className="hidden sm:inline">Goals</span>
-            </TabsTrigger>
-            <TabsTrigger value="calendar" className="flex items-center gap-2" data-testid="tab-calendar">
-              <Calendar className="w-4 h-4" />
-              <span className="hidden sm:inline">Calendar</span>
-            </TabsTrigger>
-            <TabsTrigger value="challenges" className="flex items-center gap-2" data-testid="tab-challenges">
-              <Trophy className="w-4 h-4" />
-              <span className="hidden sm:inline">Challenges</span>
-            </TabsTrigger>
-            <TabsTrigger value="streak" className="flex items-center gap-2" data-testid="tab-streak">
-              <Home className="w-4 h-4" />
-              <span className="hidden sm:inline">Streak</span>
-            </TabsTrigger>
-          </TabsList>
+        {/* Conditional rendering based on current view */}
+        {currentView === 'challenge-detail' && selectedChallengeId && (
+          <ChallengeDetail
+            challenge={getSelectedChallenge()!}
+            videos={mockChallengeVideos}
+            onBack={handleBackToMain}
+            onJoinChallenge={(id) => console.log('Join challenge:', id)}
+            onLeaveChallenge={(id) => console.log('Leave challenge:', id)}
+            onPostVideo={(file, title, description) => {
+              console.log('Post video to challenge:', file.name, title, description);
+              handleVideoUpload(file);
+            }}
+            onLikeVideo={(videoId) => console.log('Like video:', videoId)}
+          />
+        )}
+
+        {currentView === 'account' && (
+          <AccountPage 
+            onEditProfile={() => console.log('Edit profile')}
+            onCreateContent={() => console.log('Create content')}
+          />
+        )}
+
+        {currentView === 'main' && (
+          /* Main content tabs */
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+            <TabsList className="grid w-full grid-cols-6" data-testid="tabs-navigation">
+              <TabsTrigger value="dashboard" className="flex items-center gap-2" data-testid="tab-dashboard">
+                <BarChart3 className="w-4 h-4" />
+                <span className="hidden sm:inline">Dashboard</span>
+              </TabsTrigger>
+              <TabsTrigger value="goals" className="flex items-center gap-2" data-testid="tab-goals">
+                <Target className="w-4 h-4" />
+                <span className="hidden sm:inline">Goals</span>
+              </TabsTrigger>
+              <TabsTrigger value="calendar" className="flex items-center gap-2" data-testid="tab-calendar">
+                <Calendar className="w-4 h-4" />
+                <span className="hidden sm:inline">Calendar</span>
+              </TabsTrigger>
+              <TabsTrigger value="challenges" className="flex items-center gap-2" data-testid="tab-challenges">
+                <Trophy className="w-4 h-4" />
+                <span className="hidden sm:inline">Challenges</span>
+              </TabsTrigger>
+              <TabsTrigger value="videos" className="flex items-center gap-2" data-testid="tab-videos">
+                <Play className="w-4 h-4" />
+                <span className="hidden sm:inline">Videos</span>
+              </TabsTrigger>
+              <TabsTrigger value="streak" className="flex items-center gap-2" data-testid="tab-streak">
+                <Home className="w-4 h-4" />
+                <span className="hidden sm:inline">Streak</span>
+              </TabsTrigger>
+            </TabsList>
 
           <TabsContent value="dashboard" className="space-y-6">
             <Dashboard />
@@ -210,7 +375,7 @@ export default function StudyStreakApp() {
                     challenge={challenge}
                     onJoin={(id) => console.log('Join challenge:', id)}
                     onLeave={(id) => console.log('Leave challenge:', id)}
-                    onView={(id) => console.log('View challenge:', id)}
+                    onView={handleChallengeView}
                   />
                 ))}
               </div>
@@ -227,6 +392,20 @@ export default function StudyStreakApp() {
                 </p>
               </div>
             </div>
+          </TabsContent>
+
+          <TabsContent value="videos" className="space-y-6">
+            <VideoFeed 
+              videos={mockVideoFeed}
+              title="Community Study Videos"
+              showChallengeInfo={true}
+              onVideoPlay={(id) => console.log('Play video:', id)}
+              onLikeVideo={(id) => console.log('Like video:', id)}
+              onCommentVideo={(id) => console.log('Comment on video:', id)}
+              onShareVideo={(id) => console.log('Share video:', id)}
+              onUserClick={(userId) => console.log('View user profile:', userId)}
+              onChallengeClick={handleChallengeView}
+            />
           </TabsContent>
 
           <TabsContent value="streak" className="space-y-6">
@@ -271,6 +450,7 @@ export default function StudyStreakApp() {
             </div>
           </TabsContent>
         </Tabs>
+        )}
       </main>
     </div>
   );
