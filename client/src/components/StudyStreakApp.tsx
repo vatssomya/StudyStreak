@@ -307,8 +307,8 @@ export default function StudyStreakApp() {
           />
         )}
 
+        {/* Main content tabs */}
         {currentView === 'main' && (
-          /* Main content tabs */
           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
             <TabsList className="grid w-full grid-cols-6" data-testid="tabs-navigation">
               <TabsTrigger value="dashboard" className="flex items-center gap-2" data-testid="tab-dashboard">
