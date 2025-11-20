@@ -179,15 +179,26 @@ export default function VideoFeed({
             >
               <CardContent className="p-4">
                 <div className="flex gap-4">
-                  {/* Video thumbnail */}
-                  <div className="relative w-48 h-28 bg-black rounded-lg overflow-hidden flex-shrink-0">
+                  {/* Video thumbnail - reels (vertical 9:16) */}
+                  <div className="relative w-36 bg-black rounded-lg overflow-hidden flex-shrink-0" style={{ aspectRatio: '9/16' }}>
+                    {/* Video preview */}
+                    <video
+                      src={video.videoUrl}
+                      className="w-full h-full object-cover"
+                      muted
+                      playsInline
+                      loop
+                      preload="metadata"
+                    />
+
+                    {/* Gradient and play overlay */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center">
                         <Play className="w-6 h-6 text-white ml-1" />
                       </div>
                     </div>
-                    
+
                     {/* Duration badge */}
                     <Badge 
                       className="absolute bottom-2 right-2 text-xs"
@@ -196,7 +207,7 @@ export default function VideoFeed({
                     >
                       {video.duration}
                     </Badge>
-                    
+
                     {/* Streak day badge */}
                     {video.streakDay && (
                       <Badge 

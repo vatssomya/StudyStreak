@@ -15,15 +15,49 @@ export default function VideoUpload({ onVideoUpload, onCancel }: VideoUploadProp
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [orientationError, setOrientationError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file && file.type.startsWith('video/')) {
-      setSelectedFile(file);
+      // Reset previous errors
+      setOrientationError(null);
+
       const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-      console.log('Video file selected:', file.name);
+
+      // Load metadata to validate orientation (portrait expected for reels)
+      const videoEl = document.createElement('video');
+      videoEl.preload = 'metadata';
+      videoEl.src = url;
+      videoEl.onloadedmetadata = () => {
+        const vw = videoEl.videoWidth || 0;
+        const vh = videoEl.videoHeight || 0;
+        // Release temporary video src
+        URL.revokeObjectURL(videoEl.src);
+
+        if (vh > vw) {
+          // Portrait / vertical video — accept
+          setSelectedFile(file);
+          setPreviewUrl(url);
+          console.log('Video file selected:', file.name, vw, 'x', vh);
+        } else {
+          // Not vertical — show error and don't set as selected
+          setSelectedFile(null);
+          setPreviewUrl(null);
+          setOrientationError('Please upload a vertical (portrait) video. Reels are typically 9:16.');
+          console.log('Rejected non-vertical video:', file.name, vw, 'x', vh);
+          // clear file input so user can re-select
+          if (fileInputRef.current) fileInputRef.current.value = '';
+        }
+      };
+      videoEl.onerror = () => {
+        URL.revokeObjectURL(videoEl.src);
+        setOrientationError('Could not read the video file. Please try another file.');
+        setSelectedFile(null);
+        setPreviewUrl(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      };
     }
   };
 
@@ -105,14 +139,17 @@ export default function VideoUpload({ onVideoUpload, onCancel }: VideoUploadProp
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Video preview */}
+            {/* Video preview (reels / vertical 9:16) */}
             <div className="relative bg-black rounded-lg overflow-hidden">
-              <video 
-                src={previewUrl || undefined}
-                className="w-full h-48 object-cover"
-                controls
-                data-testid="video-preview"
-              />
+              <div style={{ aspectRatio: '9/16' }} className="w-full">
+                <video 
+                  src={previewUrl || undefined}
+                  className="w-full h-full object-cover"
+                  controls
+                  playsInline
+                  data-testid="video-preview"
+                />
+              </div>
               <div className="absolute top-2 right-2">
                 <Badge variant="secondary" data-testid="badge-file-size">
                   {formatFileSize(selectedFile.size)}
@@ -154,11 +191,18 @@ export default function VideoUpload({ onVideoUpload, onCancel }: VideoUploadProp
               </div>
             )}
 
+            {/* Orientation error */}
+            {orientationError && (
+              <div className="text-sm text-red-500">
+                {orientationError}
+              </div>
+            )}
+
             {/* Action buttons */}
             <div className="flex gap-2">
               <Button 
                 onClick={handleUpload} 
-                disabled={isUploading}
+                disabled={isUploading || !!orientationError}
                 className="flex-1"
                 data-testid="button-upload-video"
               >

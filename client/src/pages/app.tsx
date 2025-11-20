@@ -1,17 +1,24 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import Header from "./Header";
-import StreakCounter from "./StreakCounter";
-import VideoUpload from "./VideoUpload";
-import StudyGoals from "./StudyGoals";
-import ChallengeCard from "./ChallengeCard";
-import ChallengeDetail from "./ChallengeDetail";
-import StreakCalendar from "./StreakCalendar";
-import Dashboard from "./Dashboard";
-import AccountPage from "./AccountPage";
-import VideoFeed from "./VideoFeed";
-import ProgressTimeline from "./ProgressTimeline";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import Header from "@/components/layout/Header";
+import StreakCounter from "@/components/shared/StreakCounter";
+import VideoUpload from "@/components/features/VideoUpload";
+import StudyGoals from "@/components/features/StudyGoals";
+import ChallengeCard from "@/components/features/ChallengeCard";
+import ChallengeDetail from "@/components/features/ChallengeDetail";
+import StreakCalendar from "@/components/shared/StreakCalendar";
+import Dashboard from "@/pages/dashboard";
+import AccountPage from "@/pages/account";
+import VideoFeed from "@/components/features/VideoFeed";
+import CreateChallengeForm from "@/components/features/CreateChallengeForm";
 import heroBackgroundImg from "@assets/generated_images/Purple_geometric_hero_background_f9547ace.png";
 import emptyStateImg from "@assets/generated_images/Empty_state_illustration_6aa81591.png";
 import { 
@@ -22,8 +29,7 @@ import {
   BarChart3,
   Plus,
   Users,
-  Play,
-  User
+  Play
 } from "lucide-react";
 
 export default function StudyStreakApp() {
@@ -32,6 +38,7 @@ export default function StudyStreakApp() {
   const [selectedChallengeId, setSelectedChallengeId] = useState<string | null>(null);
   const [showVideoUpload, setShowVideoUpload] = useState(false);
   const [currentStreak, setCurrentStreak] = useState(7);
+  const { toast } = useToast();
 
   // todo: remove mock functionality
   const mockChallenges = [
@@ -47,6 +54,7 @@ export default function StudyStreakApp() {
       isPublic: true,
       isJoined: true,
       creator: 'AlgoMaster',
+      creatorId: 'creator-1',
       endDate: '2024-12-31',
       startDate: '2024-12-01',
       rules: [
@@ -56,6 +64,11 @@ export default function StudyStreakApp() {
         'Must solve problems from LeetCode, HackerRank, or similar platforms',
         'Be respectful and supportive to other participants'
       ],
+      isAdmin: true,
+      monetaryReward: 100,
+      subscriptionPrice: 9.99,
+      subscriptionRequired: true,
+      approvalRequired: false,
       userProgress: {
         currentStreak: 12,
         longestStreak: 15,
@@ -76,6 +89,7 @@ export default function StudyStreakApp() {
       isPublic: true,
       isJoined: true,
       creator: 'DataScienceGuru',
+      creatorId: 'creator-2',
       endDate: '2025-02-15',
       startDate: '2024-11-15',
       rules: [
@@ -84,6 +98,11 @@ export default function StudyStreakApp() {
         'Submit final project by deadline',
         'Help fellow students when possible'
       ],
+      isAdmin: false,
+      monetaryReward: 0,
+      subscriptionPrice: 0,
+      subscriptionRequired: false,
+      approvalRequired: true,
       userProgress: {
         currentStreak: 8,
         longestStreak: 10,
@@ -225,86 +244,86 @@ export default function StudyStreakApp() {
     console.log('Back to main view');
   };
 
-  const getSelectedChallenge = () => {
-    return mockChallenges.find(c => c.id === selectedChallengeId);
+  // Simple join/leave handlers for mock state
+  const handleJoin = (challengeId: string) => {
+    setChallenges((prev) =>
+      prev.map((c) => (c.id === challengeId ? { ...c, isJoined: true, participants: c.participants + 1 } : c))
+    );
+    toast({ title: 'Joined challenge', description: 'You have joined the challenge.' });
   };
+
+  const handleLeave = (challengeId: string) => {
+    setChallenges((prev) =>
+      prev.map((c) => (c.id === challengeId ? { ...c, isJoined: false, participants: Math.max(0, c.participants - 1) } : c))
+    );
+    toast({ title: 'Left challenge', description: 'You have left the challenge.' });
+  };
+
+  // Challenges state, filters, and create dialog draft
+  const [challenges, setChallenges] = useState(mockChallenges);
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState<'all' | 'streak' | 'goal'>("all");
+  const [showJoinedOnly, setShowJoinedOnly] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newChallenge, setNewChallenge] = useState({
+    title: "",
+    description: "",
+    type: "streak" as "streak" | "goal",
+    duration: "",
+    reward: "",
+    isPublic: true,
+    maxParticipants: 20,
+  });
+
+  const filteredChallenges = useMemo(() => {
+    return challenges.filter((c) => {
+      if (filterType !== 'all' && c.type !== filterType) return false;
+      if (showJoinedOnly && !c.isJoined) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        if (!(c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q))) return false;
+      }
+      return true;
+    });
+  }, [challenges, filterType, showJoinedOnly, search]);
+
+  // currently selected challenge and its videos
+  const selectedChallenge = selectedChallengeId ? challenges.find(c => c.id === selectedChallengeId) ?? null : null;
+  const selectedChallengeVideos = selectedChallengeId ? mockChallengeVideos : [];
 
   return (
     <div className="min-h-screen bg-background">
-      <Header 
-        currentStreak={currentStreak}
-        userName="Alex Student"
-        notifications={2}
-        onProfileClick={handleAccountView}
-      />
-
+      <Header currentStreak={currentStreak} onProfileClick={handleAccountView} />
       <main className="container mx-auto px-4 py-6">
-        {currentView === 'main' && (
-          <>
-            {/* Hero section */}
-            <div 
-              className="relative rounded-2xl overflow-hidden mb-8 p-8 text-center"
-              style={{
-                backgroundImage: `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.6)), url(${heroBackgroundImg})`,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center'
-              }}
-              data-testid="section-hero"
-            >
-              <div className="relative z-10 text-white">
-                <h1 className="text-4xl md:text-5xl font-bold mb-4" data-testid="text-hero-title">
-                  Keep Your Study Streak Alive! 🔥
-                </h1>
-                <p className="text-xl mb-6 text-white/90" data-testid="text-hero-subtitle">
-                  Track your daily study progress, set goals, and challenge friends
-                </p>
-                <Button 
-                  size="lg" 
-                  variant="outline" 
-                  className="bg-white/10 border-white/30 text-white hover:bg-white/20"
-                  onClick={() => setShowVideoUpload(true)}
-                  data-testid="button-hero-cta"
-                >
-                  📹 Log Today's Session
-                </Button>
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Video upload modal */}
-        {showVideoUpload && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="w-full max-w-md">
-              <VideoUpload 
-                onVideoUpload={handleVideoUpload}
-                onCancel={() => setShowVideoUpload(false)}
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Conditional rendering based on current view */}
-        {currentView === 'challenge-detail' && selectedChallengeId && (
-          <ChallengeDetail
-            challenge={getSelectedChallenge()!}
-            videos={mockChallengeVideos}
-            onBack={handleBackToMain}
-            onJoinChallenge={(id) => console.log('Join challenge:', id)}
-            onLeaveChallenge={(id) => console.log('Leave challenge:', id)}
-            onPostVideo={(file, title, description) => {
-              console.log('Post video to challenge:', file.name, title, description);
-              handleVideoUpload(file);
-            }}
-            onLikeVideo={(videoId) => console.log('Like video:', videoId)}
-          />
-        )}
-
         {currentView === 'account' && (
           <AccountPage 
             onEditProfile={() => console.log('Edit profile')}
             onCreateContent={() => console.log('Create content')}
+            onBack={handleBackToMain}
           />
+        )}
+
+        {/* Challenge detail view */}
+        {currentView === 'challenge-detail' && (
+          selectedChallenge ? (
+            <ChallengeDetail
+              challenge={selectedChallenge}
+              videos={selectedChallengeVideos}
+              pendingRewards={[]}
+              participants={[]}
+              onBack={handleBackToMain}
+              onJoinChallenge={handleJoin}
+              onLeaveChallenge={handleLeave}
+              onPostVideo={handleVideoUpload}
+              onLikeVideo={(id) => console.log('Like video:', id)}
+            />
+          ) : (
+            <div className="p-6 text-center">
+              <h2 className="text-xl font-medium">Challenge not found</h2>
+              <p className="text-muted-foreground">The challenge you selected could not be found.</p>
+              <Button className="mt-4" onClick={handleBackToMain}>Back</Button>
+            </div>
+          )
         )}
 
         {/* Main content tabs */}
@@ -357,41 +376,99 @@ export default function StudyStreakApp() {
 
           <TabsContent value="challenges" className="space-y-6">
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
                 <div>
                   <h2 className="text-2xl font-bold" data-testid="text-challenges-title">Study Challenges</h2>
                   <p className="text-muted-foreground">Join challenges to stay motivated and compete with friends</p>
                 </div>
-                <Button data-testid="button-create-challenge">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create Challenge
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Input placeholder="Search challenges" value={search} onChange={(e) => setSearch(e.target.value)} className="w-48" />
+                  <Select value={filterType} onValueChange={(v) => setFilterType(v as 'all' | 'streak' | 'goal')}>
+                    <SelectTrigger className="w-36">
+                      <SelectValue placeholder="Type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All types</SelectItem>
+                      <SelectItem value="streak">Streak</SelectItem>
+                      <SelectItem value="goal">Goal</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <div className="flex items-center gap-2 pl-2">
+                    <Switch checked={showJoinedOnly} onCheckedChange={setShowJoinedOnly} id="joined-only" />
+                    <Label htmlFor="joined-only" className="text-sm">Joined only</Label>
+                  </div>
+                  <Button onClick={() => setIsCreateOpen(true)} data-testid="button-create-challenge">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Create Challenge
+                  </Button>
+                </div>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                {mockChallenges.map((challenge) => (
-                  <ChallengeCard
-                    key={challenge.id}
-                    challenge={challenge}
-                    onJoin={(id) => console.log('Join challenge:', id)}
-                    onLeave={(id) => console.log('Leave challenge:', id)}
-                    onView={handleChallengeView}
+              {filteredChallenges.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {filteredChallenges.map((challenge) => (
+                    <ChallengeCard
+                      key={challenge.id}
+                      challenge={challenge}
+                      onJoin={handleJoin}
+                      onLeave={handleLeave}
+                      onView={handleChallengeView}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <img 
+                    src={emptyStateImg} 
+                    alt="No challenges" 
+                    className="w-32 h-32 mx-auto mb-4 opacity-50"
                   />
-                ))}
-              </div>
-
-              {/* Empty state for no challenges */}
-              <div className="text-center py-12">
-                <img 
-                  src={emptyStateImg} 
-                  alt="No challenges" 
-                  className="w-32 h-32 mx-auto mb-4 opacity-50"
-                />
-                <p className="text-muted-foreground">
-                  Looking for more challenges? Check back later or create your own!
-                </p>
-              </div>
+                  <p className="text-muted-foreground">
+                    No challenges match your filters. Try adjusting them or create a new one!
+                  </p>
+                </div>
+              )}
             </div>
+
+              {/* Create Challenge Dialog */}
+              <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                  <div className="py-4">
+                    <CreateChallengeForm
+                      onSubmit={(challengeData) => {
+                        const id = Date.now().toString();
+                        const created = {
+                          id,
+                          title: challengeData.title,
+                          description: challengeData.description,
+                          type: challengeData.type,
+                          participants: 1,
+                          maxParticipants: challengeData.maxParticipants,
+                          duration: challengeData.duration,
+                          reward: challengeData.reward,
+                          isPublic: challengeData.isPublic,
+                          isJoined: true,
+                          creator: 'Alex Student',
+                          creatorId: 'current-user-id',
+                          endDate: challengeData.endDate,
+                          startDate: challengeData.startDate,
+                          rules: challengeData.rules,
+                          isAdmin: true,
+                          monetaryReward: challengeData.monetaryReward,
+                          subscriptionPrice: challengeData.subscriptionPrice,
+                          subscriptionRequired: challengeData.subscriptionRequired,
+                          approvalRequired: challengeData.approvalRequired,
+                          userProgress: { currentStreak: 0, longestStreak: 0, totalDays: 0, completionRate: 0, rank: 1 }
+                        } as typeof challenges[number];
+                        setChallenges([created, ...challenges]);
+                        setIsCreateOpen(false);
+                        toast({ title: "Challenge created successfully!", description: `Your challenge "${challengeData.title}" is now live!` });
+                      }}
+                      onCancel={() => setIsCreateOpen(false)}
+                    />
+                  </div>
+                </DialogContent>
+              </Dialog>
           </TabsContent>
 
           <TabsContent value="videos" className="space-y-6">

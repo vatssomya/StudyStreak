@@ -1,4 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -23,7 +26,15 @@ interface Challenge {
   isPublic: boolean;
   isJoined: boolean;
   creator: string;
+  creatorId?: string;
   endDate: string;
+  startDate?: string;
+  rules?: string[];
+  isAdmin?: boolean;
+  monetaryReward?: number;
+  subscriptionPrice?: number;
+  subscriptionRequired?: boolean;
+  approvalRequired?: boolean;
 }
 
 interface ChallengeCardProps {
@@ -48,6 +59,9 @@ const typeColors = {
 export default function ChallengeCard({ challenge, onJoin, onLeave, onView }: ChallengeCardProps) {
   const Icon = typeIcons[challenge.type];
   const participationPercent = (challenge.participants / challenge.maxParticipants) * 100;
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const { toast } = useToast();
 
   return (
     <Card className="hover-elevate" data-testid={`card-challenge-${challenge.id}`}>
@@ -166,17 +180,44 @@ export default function ChallengeCard({ challenge, onJoin, onLeave, onView }: Ch
               >
                 View Progress
               </Button>
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => {
-                  onLeave?.(challenge.id);
-                  console.log(`Left challenge ${challenge.id}`);
-                }}
-                data-testid={`button-leave-challenge-${challenge.id}`}
-              >
-                Leave
-              </Button>
+              <>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setConfirmLeave(true)}
+                  data-testid={`button-leave-challenge-${challenge.id}`}
+                >
+                  Leave
+                </Button>
+
+                <ConfirmDialog
+                  open={confirmLeave}
+                  title="Leave Challenge"
+                  description="Are you sure you want to leave this challenge? You will lose your progress for this challenge."
+                  confirmText={isLeaving ? 'Leaving...' : 'Yes, Leave'}
+                  cancelText="Cancel"
+                  isLoading={isLeaving}
+                  onCancel={() => setConfirmLeave(false)}
+                  onConfirm={async () => {
+                    try {
+                      setIsLeaving(true);
+                      const res = onLeave?.(challenge.id);
+                      if (res && typeof (res as Promise<any>).then === 'function') {
+                        await res as Promise<any>;
+                      }
+                      toast({ title: 'Left challenge', description: 'You have left the challenge.' });
+                    } catch (err) {
+                      console.error('Error leaving challenge:', err);
+                      toast({ title: 'Could not leave', description: 'Something went wrong while leaving the challenge.' });
+                    } finally {
+                      setIsLeaving(false);
+                      setConfirmLeave(false);
+                    }
+                  }}
+                  cancelTestId={`button-cancel-leave-${challenge.id}`}
+                  confirmTestId={`button-confirm-leave-${challenge.id}`}
+                />
+              </>
             </>
           ) : (
             <Button 

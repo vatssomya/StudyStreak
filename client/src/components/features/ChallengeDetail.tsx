@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +8,9 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import VideoUpload from "./VideoUpload";
+import ChallengeSettings from "./ChallengeSettings";
+import RewardApproval from "./RewardApproval";
+import ParticipantsList from "./ParticipantsList";
 import { 
   ArrowLeft,
   Users, 
@@ -19,7 +24,8 @@ import {
   MessageSquare,
   Share,
   Plus,
-  TrendingUp
+  TrendingUp,
+  Settings
 } from "lucide-react";
 
 interface ChallengeVideo {
@@ -51,9 +57,15 @@ interface Challenge {
   isPublic: boolean;
   isJoined: boolean;
   creator: string;
+  creatorId?: string;
   endDate: string;
   startDate: string;
   rules: string[];
+  isAdmin?: boolean;
+  monetaryReward?: number;
+  subscriptionPrice?: number;
+  subscriptionRequired?: boolean;
+  approvalRequired?: boolean;
   userProgress: {
     currentStreak: number;
     longestStreak: number;
@@ -66,6 +78,8 @@ interface Challenge {
 interface ChallengeDetailProps {
   challenge: Challenge;
   videos?: ChallengeVideo[];
+  pendingRewards?: any[];
+  participants?: any[];
   onBack?: () => void;
   onJoinChallenge?: (id: string) => void;
   onLeaveChallenge?: (id: string) => void;
@@ -76,6 +90,8 @@ interface ChallengeDetailProps {
 export default function ChallengeDetail({ 
   challenge, 
   videos = [], 
+  pendingRewards = [],
+  participants = [],
   onBack, 
   onJoinChallenge,
   onLeaveChallenge,
@@ -84,6 +100,10 @@ export default function ChallengeDetail({
 }: ChallengeDetailProps) {
   const [showVideoUpload, setShowVideoUpload] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<ChallengeVideo | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const { toast } = useToast();
 
   const daysUntilEnd = Math.ceil((new Date(challenge.endDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
   const progressPercent = (challenge.userProgress.totalDays / parseInt(challenge.duration)) * 100;
@@ -116,23 +136,123 @@ export default function ChallengeDetail({
             {challenge.description}
           </p>
         </div>
-        {challenge.isJoined ? (
-          <Button 
-            variant="outline"
-            onClick={() => onLeaveChallenge?.(challenge.id)}
-            data-testid="button-leave-challenge"
-          >
-            Leave Challenge
-          </Button>
-        ) : (
-          <Button 
-            onClick={() => onJoinChallenge?.(challenge.id)}
-            data-testid="button-join-challenge"
-          >
-            Join Challenge
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {challenge.isAdmin && (
+            <Button 
+              variant="outline"
+              size="icon"
+              onClick={() => setShowSettings(true)}
+              data-testid="button-settings"
+              title="Challenge Settings"
+            >
+              <Settings className="w-5 h-5" />
+            </Button>
+          )}
+          {challenge.isJoined ? (
+            <Button 
+              variant="outline"
+              onClick={() => setConfirmLeave(true)}
+              data-testid="button-leave-challenge"
+            >
+              Leave Challenge
+            </Button>
+          ) : (
+            <Button 
+              onClick={() => onJoinChallenge?.(challenge.id)}
+              data-testid="button-join-challenge"
+            >
+              Join Challenge
+            </Button>
+          )}
+        </div>
       </div>
+
+      {challenge.isJoined && (
+        <ConfirmDialog
+          open={confirmLeave}
+          title="Leave Challenge"
+          description="Are you sure you want to leave this challenge? You will lose your progress for this challenge."
+          confirmText={isLeaving ? 'Leaving...' : 'Yes, Leave'}
+          cancelText="Cancel"
+          isLoading={isLeaving}
+          onCancel={() => setConfirmLeave(false)}
+          onConfirm={async () => {
+            try {
+              setIsLeaving(true);
+              const res = onLeaveChallenge?.(challenge.id);
+              if (res && typeof (res as Promise<any>).then === 'function') {
+                await res as Promise<any>;
+              }
+              toast({ title: 'Left challenge', description: 'You have left the challenge.' });
+            } catch (err) {
+              console.error('Error leaving challenge:', err);
+              toast({ title: 'Could not leave', description: 'Something went wrong while leaving the challenge.' });
+            } finally {
+              setIsLeaving(false);
+              setConfirmLeave(false);
+            }
+          }}
+          cancelTestId="button-cancel-leave"
+          confirmTestId="button-confirm-leave"
+        />
+      )}
+
+      {/* Settings modal */}
+      {showSettings && challenge.isAdmin && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <Card className="p-6">
+              <Tabs defaultValue="settings" className="space-y-4">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="settings">Settings</TabsTrigger>
+                  {pendingRewards.length > 0 && (
+                    <TabsTrigger value="approvals">
+                      Approvals ({pendingRewards.length})
+                    </TabsTrigger>
+                  )}
+                </TabsList>
+
+                <TabsContent value="settings">
+                  <ChallengeSettings
+                    challengeId={challenge.id}
+                    currentRules={challenge.rules}
+                    monetaryReward={challenge.monetaryReward || 0}
+                    subscriptionPrice={challenge.subscriptionPrice || 0}
+                    subscriptionRequired={challenge.subscriptionRequired || false}
+                    approvalRequired={challenge.approvalRequired || false}
+                    onSaveRules={(rules) => {
+                      console.log('Saving rules:', rules);
+                      toast({ title: 'Rules updated', description: 'Challenge rules have been saved.' });
+                    }}
+                    onSaveRewards={(config) => {
+                      console.log('Saving rewards:', config);
+                      toast({ title: 'Rewards updated', description: 'Reward settings have been saved.' });
+                    }}
+                    onClose={() => setShowSettings(false)}
+                  />
+                </TabsContent>
+
+                {pendingRewards.length > 0 && (
+                  <TabsContent value="approvals">
+                    <RewardApproval
+                      challengeId={challenge.id}
+                      pendingRewards={pendingRewards}
+                      onApproveReward={(rewardId) => {
+                        console.log('Approving reward:', rewardId);
+                        toast({ title: 'Approved', description: 'Reward has been approved.' });
+                      }}
+                      onRejectReward={(rewardId) => {
+                        console.log('Rejecting reward:', rewardId);
+                        toast({ title: 'Rejected', description: 'Reward has been rejected.' });
+                      }}
+                    />
+                  </TabsContent>
+                )}
+              </Tabs>
+            </Card>
+          </div>
+        </div>
+      )}
 
       {/* Challenge info cards */}
       <div className="grid gap-4 md:grid-cols-4">
@@ -222,8 +342,9 @@ export default function ChallengeDetail({
 
       {/* Content tabs */}
       <Tabs defaultValue="feed" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="feed" data-testid="tab-video-feed">Video Feed</TabsTrigger>
+          <TabsTrigger value="participants" data-testid="tab-participants">Participants</TabsTrigger>
           <TabsTrigger value="leaderboard" data-testid="tab-leaderboard">Leaderboard</TabsTrigger>
           <TabsTrigger value="rules" data-testid="tab-rules">Rules</TabsTrigger>
         </TabsList>
@@ -256,12 +377,22 @@ export default function ChallengeDetail({
                 <Card key={video.id} className="hover-elevate" data-testid={`card-video-${video.id}`}>
                   <CardContent className="p-4">
                     <div className="flex gap-4">
-                      {/* Video thumbnail */}
+                      {/* Video thumbnail - reels (vertical 9:16) */}
                       <div 
-                        className="relative w-32 h-20 bg-black rounded-lg overflow-hidden cursor-pointer group"
+                        className="relative w-28 bg-black rounded-lg overflow-hidden cursor-pointer group"
+                        style={{ aspectRatio: '9/16' }}
                         onClick={() => setSelectedVideo(video)}
                         data-testid={`thumbnail-${video.id}`}
                       >
+                        {/* Video preview */}
+                        <video
+                          src={video.videoUrl}
+                          className="w-full h-full object-cover"
+                          muted
+                          playsInline
+                          loop
+                          preload="metadata"
+                        />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
                         <div className="absolute inset-0 flex items-center justify-center">
                           <Play className="w-8 h-8 text-white group-hover:scale-110 transition-transform" />
@@ -335,6 +466,16 @@ export default function ChallengeDetail({
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="participants" className="space-y-4">
+          <ParticipantsList
+            participants={participants}
+            isAdmin={challenge.isAdmin}
+            onParticipantClick={(userId) => {
+              console.log('View participant:', userId);
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="leaderboard" className="space-y-4">

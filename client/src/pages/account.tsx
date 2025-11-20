@@ -2,9 +2,17 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { 
   User,
   Calendar,
@@ -19,7 +27,9 @@ import {
   Clock,
   Award,
   CheckCircle,
-  AlertCircle
+  AlertCircle,
+  ArrowLeft,
+  Trash2
 } from "lucide-react";
 
 interface UserProfile {
@@ -66,6 +76,7 @@ interface AccountPageProps {
   timeline?: TimelineEvent[];
   onEditProfile?: () => void;
   onCreateContent?: () => void;
+  onBack?: () => void;
 }
 
 const defaultUser: UserProfile = {
@@ -164,7 +175,8 @@ export default function AccountPage({
   courseContent = defaultCourseContent,
   timeline = defaultTimeline,
   onEditProfile,
-  onCreateContent 
+  onCreateContent,
+  onBack
 }: AccountPageProps) {
   const [activeGoals] = useState([
     { id: '1', title: 'Complete DSA Course', progress: 75, target: 100, deadline: '2024-12-30' },
@@ -172,7 +184,25 @@ export default function AccountPage({
     { id: '3', title: 'System Design Study', progress: 20, target: 100, deadline: '2025-02-01' }
   ]);
 
-  const experiencePercent = (user.experience / (user.experience + user.experienceToNext)) * 100;
+  // local editable profile state
+  const [profile, setProfile] = useState<UserProfile>(user);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [draft, setDraft] = useState<UserProfile>(user);
+  const [avatarPreview, setAvatarPreview] = useState<string | undefined>(undefined);
+  const { toast } = useToast();
+
+  // content state and create content dialog
+  const [myContent, setMyContent] = useState<CourseContent[]>(courseContent);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newContent, setNewContent] = useState<Pick<CourseContent, "title" | "type" | "duration" | "description" | "isPublic">>({
+    title: "",
+    type: "video",
+    duration: "",
+    description: "",
+    isPublic: true,
+  });
+
+  const experiencePercent = (profile.experience / (profile.experience + profile.experienceToNext)) * 100;
 
   const getContentIcon = (type: string) => {
     switch (type) {
@@ -194,26 +224,37 @@ export default function AccountPage({
 
   return (
     <div className="space-y-6" data-testid="container-account-page">
+      {/* Back to home */}
+      <div className="flex">
+        <Button variant="ghost" className="-ml-2" onClick={() => onBack?.()} data-testid="button-back-home">
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          Back to Home
+        </Button>
+      </div>
       {/* Profile header */}
       <Card data-testid="card-profile-header">
         <CardContent className="p-6">
           <div className="flex items-start gap-6">
             <Avatar className="w-24 h-24" data-testid="avatar-profile">
-              <AvatarFallback className="text-2xl">
-                {user.name.split(' ').map(n => n[0]).join('')}
-              </AvatarFallback>
+              {avatarPreview ? (
+                <AvatarImage src={avatarPreview} alt={profile.name} />
+              ) : (
+                <AvatarFallback className="text-2xl">
+                  {profile.name.split(' ').map(n => n[0]).join('')}
+                </AvatarFallback>
+              )}
             </Avatar>
             
             <div className="flex-1 space-y-4">
               <div className="flex items-start justify-between">
                 <div>
-                  <h1 className="text-3xl font-bold" data-testid="text-user-name">{user.name}</h1>
-                  <p className="text-muted-foreground" data-testid="text-user-email">{user.email}</p>
+                  <h1 className="text-3xl font-bold" data-testid="text-user-name">{profile.name}</h1>
+                  <p className="text-muted-foreground" data-testid="text-user-email">{profile.email}</p>
                   <p className="text-sm text-muted-foreground">
-                    Member since {new Date(user.joinDate).toLocaleDateString()}
+                    Member since {new Date(profile.joinDate).toLocaleDateString()}
                   </p>
                 </div>
-                <Button onClick={onEditProfile} data-testid="button-edit-profile">
+                <Button onClick={() => { setDraft(profile); setIsEditOpen(true); onEditProfile?.(); }} data-testid="button-edit-profile">
                   <Edit className="w-4 h-4 mr-2" />
                   Edit Profile
                 </Button>
@@ -222,19 +263,19 @@ export default function AccountPage({
               {/* User level and experience */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Level {user.level}</span>
+                  <span className="text-sm font-medium">Level {profile.level}</span>
                   <span className="text-sm text-muted-foreground">
-                    {user.experience} / {user.experience + user.experienceToNext} XP
+                    {profile.experience} / {profile.experience + profile.experienceToNext} XP
                   </span>
                 </div>
                 <Progress value={experiencePercent} className="h-2" data-testid="progress-experience" />
               </div>
 
-              <p className="text-sm" data-testid="text-user-bio">{user.bio}</p>
+              <p className="text-sm" data-testid="text-user-bio">{profile.bio}</p>
 
               {/* Study interests */}
               <div className="flex flex-wrap gap-2">
-                {user.studyInterests.map((interest, index) => (
+                {profile.studyInterests.map((interest, index) => (
                   <Badge key={index} variant="secondary" data-testid={`badge-interest-${index}`}>
                     {interest}
                   </Badge>
@@ -250,7 +291,7 @@ export default function AccountPage({
         <Card data-testid="card-current-streak">
           <CardContent className="p-4 text-center">
             <Flame className="w-6 h-6 mx-auto mb-2 text-primary" />
-            <div className="text-2xl font-bold text-primary">{user.currentStreak}</div>
+            <div className="text-2xl font-bold text-primary">{profile.currentStreak}</div>
             <div className="text-sm text-muted-foreground">Current Streak</div>
           </CardContent>
         </Card>
@@ -258,7 +299,7 @@ export default function AccountPage({
         <Card data-testid="card-longest-streak">
           <CardContent className="p-4 text-center">
             <Trophy className="w-6 h-6 mx-auto mb-2 text-yellow-500" />
-            <div className="text-2xl font-bold">{user.longestStreak}</div>
+            <div className="text-2xl font-bold">{profile.longestStreak}</div>
             <div className="text-sm text-muted-foreground">Longest Streak</div>
           </CardContent>
         </Card>
@@ -266,7 +307,7 @@ export default function AccountPage({
         <Card data-testid="card-total-days">
           <CardContent className="p-4 text-center">
             <Calendar className="w-6 h-6 mx-auto mb-2 text-green-500" />
-            <div className="text-2xl font-bold">{user.totalStudyDays}</div>
+            <div className="text-2xl font-bold">{profile.totalStudyDays}</div>
             <div className="text-sm text-muted-foreground">Study Days</div>
           </CardContent>
         </Card>
@@ -274,7 +315,7 @@ export default function AccountPage({
         <Card data-testid="card-total-hours">
           <CardContent className="p-4 text-center">
             <Clock className="w-6 h-6 mx-auto mb-2 text-blue-500" />
-            <div className="text-2xl font-bold">{user.totalHours}h</div>
+            <div className="text-2xl font-bold">{profile.totalHours}h</div>
             <div className="text-sm text-muted-foreground">Total Hours</div>
           </CardContent>
         </Card>
@@ -356,14 +397,14 @@ export default function AccountPage({
               <h3 className="text-lg font-semibold">My Course Content</h3>
               <p className="text-muted-foreground">Content you've created and shared with the community</p>
             </div>
-            <Button onClick={onCreateContent} data-testid="button-create-content">
+            <Button onClick={() => { setIsCreateOpen(true); onCreateContent?.(); }} data-testid="button-create-content">
               <BookOpen className="w-4 h-4 mr-2" />
               Create Content
             </Button>
           </div>
 
           <div className="grid gap-4">
-            {courseContent.map((content) => {
+            {myContent.map((content) => {
               const Icon = getContentIcon(content.type);
               return (
                 <Card key={content.id} className="hover-elevate" data-testid={`content-${content.id}`}>
@@ -392,6 +433,28 @@ export default function AccountPage({
                             <Badge variant="outline" className="capitalize">
                               {content.type}
                             </Badge>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="text-red-600 hover:text-red-700" aria-label="Delete" data-testid={`button-delete-content-${content.id}`}>
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Delete this content?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete "{content.title}" from your profile.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => {
+                                    setMyContent((prev) => prev.filter((c) => c.id !== content.id));
+                                    toast({ title: "Content deleted", description: `Removed "${content.title}".` });
+                                  }}>Delete</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           </div>
                         </div>
                         
@@ -495,6 +558,139 @@ export default function AccountPage({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Edit Profile Dialog */}
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Edit Profile</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-2">
+            <div className="flex items-center gap-4">
+              <Avatar className="w-16 h-16">
+                {avatarPreview ? (
+                  <AvatarImage src={avatarPreview} alt={draft.name} />
+                ) : (
+                  <AvatarFallback>
+                    {draft.name.split(' ').map(n => n[0]).join('')}
+                  </AvatarFallback>
+                )}
+              </Avatar>
+              <div>
+                <Label htmlFor="avatar">Profile picture</Label>
+                <Input id="avatar" type="file" accept="image/*" onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const url = URL.createObjectURL(file);
+                  setAvatarPreview(url);
+                }} />
+                <p className="text-xs text-muted-foreground mt-1">PNG or JPG up to 2MB.</p>
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="name">Name</Label>
+              <Input id="name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="bio">Bio</Label>
+              <Textarea id="bio" rows={4} value={draft.bio} onChange={(e) => setDraft({ ...draft, bio: e.target.value })} />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="interests">Study interests (comma separated)</Label>
+              <Input id="interests" value={draft.studyInterests.join(', ')} onChange={(e) => setDraft({ ...draft, studyInterests: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setIsEditOpen(false); setAvatarPreview(undefined); }}>Cancel</Button>
+            <Button onClick={() => {
+              setProfile(draft);
+              setIsEditOpen(false);
+              toast({ title: "Profile updated", description: "Your profile changes have been saved." });
+            }}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Content Dialog */}
+      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Create Content</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-4 py-2">
+            <div className="grid gap-2">
+              <Label htmlFor="cc-title">Title</Label>
+              <Input id="cc-title" value={newContent.title} onChange={(e) => setNewContent({ ...newContent, title: e.target.value })} placeholder="e.g., Graph Algorithms Overview" />
+            </div>
+
+            <div className="grid gap-2">
+              <Label>Type</Label>
+              <Select value={newContent.type} onValueChange={(val) => setNewContent({ ...newContent, type: val as CourseContent["type"] })}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="video">Video</SelectItem>
+                  <SelectItem value="article">Article</SelectItem>
+                  <SelectItem value="exercise">Exercise</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="cc-duration">Duration</Label>
+              <Input id="cc-duration" value={newContent.duration} onChange={(e) => setNewContent({ ...newContent, duration: e.target.value })} placeholder="e.g., 12:30 or 10 min read" />
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="cc-description">Description</Label>
+              <Textarea id="cc-description" rows={4} value={newContent.description} onChange={(e) => setNewContent({ ...newContent, description: e.target.value })} placeholder="Brief summary of your content" />
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div className="space-y-0.5">
+                <div className="font-medium">Public</div>
+                <div className="text-sm text-muted-foreground">Make this content visible to everyone</div>
+              </div>
+              <Switch checked={newContent.isPublic} onCheckedChange={(v) => setNewContent({ ...newContent, isPublic: v })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+            <Button onClick={() => {
+              const trimmedTitle = newContent.title.trim();
+              if (!trimmedTitle) {
+                toast({ title: "Title is required", description: "Please enter a title for your content." });
+                return;
+              }
+              const id = Date.now().toString();
+              const created: CourseContent = {
+                id,
+                title: trimmedTitle,
+                type: newContent.type,
+                duration: newContent.duration || "",
+                createdAt: new Date().toISOString(),
+                views: 0,
+                likes: 0,
+                description: newContent.description,
+                isPublic: newContent.isPublic,
+              };
+              setMyContent([created, ...myContent]);
+              setIsCreateOpen(false);
+              setNewContent({ title: "", type: "video", duration: "", description: "", isPublic: true });
+              toast({ title: "Content created", description: "Your content has been added to your profile." });
+            }}>Create</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
